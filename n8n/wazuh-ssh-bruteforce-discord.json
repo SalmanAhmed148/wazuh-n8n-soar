@@ -1,0 +1,166 @@
+{
+  "name": "Wazuh SSH Brute-Force to Discord",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wazuh-ssh-alerts",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "id": "webhook-trigger",
+      "name": "Wazuh Webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "rule-filter",
+              "leftValue": "={{ $json.body?.rule?.id || $json.rule?.id }}",
+              "rightValue": 5712,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [220, 0],
+      "id": "filter-ssh-rule",
+      "name": "Filter Rule 5712"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f_srcip",
+              "name": "src_ip",
+              "value": "={{ $json.body?.data?.srcip || $json.data?.srcip || '127.0.0.1' }}",
+              "type": "string"
+            },
+            {
+              "id": "f_user",
+              "name": "target_user",
+              "value": "={{ $json.body?.data?.dstuser || $json.data?.dstuser || 'unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "f_level",
+              "name": "alert_level",
+              "value": "={{ $json.body?.rule?.level || $json.rule?.level || 10 }}",
+              "type": "number"
+            },
+            {
+              "id": "f_desc",
+              "name": "description",
+              "value": "={{ $json.body?.rule?.description || $json.rule?.description || 'SSHD brute force attack detected' }}",
+              "type": "string"
+            },
+            {
+              "id": "f_time",
+              "name": "timestamp",
+              "value": "={{ $json.body?.timestamp || $json.timestamp || $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [440, -100],
+      "id": "extract-fields",
+      "name": "Extract Alert Fields"
+    },
+    {
+      "parameters": {
+        "url": "=https://ipapi.co/{{ $json.src_ip == '127.0.0.1' ? '8.8.8.8' : $json.src_ip }}/json/",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, -100],
+      "id": "ip-enrichment",
+      "name": "IP Geolocation"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "PASTE_YOUR_DISCORD_WEBHOOK_URL_HERE",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"content\": \"🚨 **WAZUH SIEM ALERT** 🚨\",\n  \"embeds\": [\n    {\n      \"title\": \"SSH Brute Force Attack (Rule 5712)\",\n      \"color\": 15158332,\n      \"description\": \"{{ $('Extract Alert Fields').item.json.description }}\",\n      \"fields\": [\n        {\n          \"name\": \"Target User\",\n          \"value\": \"`{{ $('Extract Alert Fields').item.json.target_user }}`\",\n          \"inline\": true\n        },\n        {\n          \"name\": \"Severity Level\",\n          \"value\": \"Level {{ $('Extract Alert Fields').item.json.alert_level }}\",\n          \"inline\": true\n        },\n        {\n          \"name\": \"Source IP\",\n          \"value\": \"`{{ $('Extract Alert Fields').item.json.src_ip }}`\",\n          \"inline\": true\n        },\n        {\n          \"name\": \"Location\",\n          \"value\": \"{{ $json.city || 'Local Network' }}, {{ $json.country_name || 'N/A' }}\",\n          \"inline\": true\n        },\n        {\n          \"name\": \"ISP / Organization\",\n          \"value\": \"{{ $json.org || 'Local Subnet' }}\",\n          \"inline\": true\n        },\n        {\n          \"name\": \"Event Time\",\n          \"value\": \"{{ $('Extract Alert Fields').item.json.timestamp }}\",\n          \"inline\": false\n        }\n      ],\n      \"footer\": {\n        \"text\": \"Wazuh + n8n Automated SOAR Pipeline\"\n      }\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, -100],
+      "id": "discord-alert",
+      "name": "Discord SOC Alert"
+    }
+  ],
+  "connections": {
+    "Wazuh Webhook": {
+      "main": [
+        [
+          {
+            "node": "Filter Rule 5712",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Rule 5712": {
+      "main": [
+        [
+          {
+            "node": "Extract Alert Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Alert Fields": {
+      "main": [
+        [
+          {
+            "node": "IP Geolocation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IP Geolocation": {
+      "main": [
+        [
+          {
+            "node": "Discord SOC Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

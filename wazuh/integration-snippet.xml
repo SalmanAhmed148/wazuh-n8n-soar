@@ -1,0 +1,6 @@
+<integration>
+  <name>custom-n8n</name>
+  <hook_url>http://n8n:5678/webhook/wazuh-ssh-alerts</hook_url>
+  <level>5</level>
+  <alert_format>json</alert_format>
+</integration>

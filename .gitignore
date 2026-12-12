@@ -1,0 +1,15 @@
+# Secrets & local environment
+.env
+*.env
+*.pem
+*.key
+*.log
+
+# Upstream Docker bundle (optional: remove this line if you intentionally want wazuh-docker tracked)
+wazuh-docker/
+
+# Python & OS artifacts
+__pycache__/
+*.py[cod]
+*.swp
+.DS_Store
